@@ -82,7 +82,7 @@ impl Media {
         for i in 0 .. 255 {
             let image = self.get_image(Identifier::Index(i));
             if image.source != 255 && image.data.len() > 0 {
-                log::info!("img #{}.{} [{:5}b] [{:5}b]", image.source, i, image.data.len(), image.mask.unwrap_or(&[]).len());                
+                log::debug!("img #{}.{} [{:5}b] [{:5}b]", image.source, i, image.data.len(), image.mask.unwrap_or(&[]).len());                
             }
         }
         #[cfg(feature = "ninepatch")]
@@ -90,27 +90,27 @@ impl Media {
             let ninepatch = self.get_border(Identifier::Index(i));
             if ninepatch.source != 255 {
                 let d = ninepatch.data;
-                log::info!("brd #{}.{} [{:5}b]", ninepatch.source, i, d[0].len() + d[1].len() + d[2].len() + d[3].len() + d[4].len() + d[5].len() + d[6].len() + d[7].len());
+                log::debug!("brd #{}.{} [{:5}b]", ninepatch.source, i, d[0].len() + d[1].len() + d[2].len() + d[3].len() + d[4].len() + d[5].len() + d[6].len() + d[7].len());
             }
         }        
         for i in 0 .. 255 {
             let font = self.get_font(Identifier::Index(i));
             if font.source != 255 {                
-                log::info!("fnt #{}.{} [{:5}b]", font.source, i, 0);
+                log::debug!("fnt #{}.{} [{:5}b]", font.source, i, 0);
             }
         }                
         #[cfg(feature = "dom")]
         for i in 0 .. 255 {
             let page = self.get_page(i);
             if page.source != 255 {                
-                log::info!("pag #{}.{} [{:5}b]", page.source, i, page.content.len());
+                log::debug!("pag #{}.{} [{:5}b]", page.source, i, page.content.len());
             }
         }                
         #[cfg(feature = "vm")]
         for i in 0 .. 255 {
             let program = self.get_program(i);
             if program.source != 255 {                
-                log::info!("prg #{}.{} [{:5}b]", program.source, i, program.data.len());
+                log::debug!("prg #{}.{} [{:5}b]", program.source, i, program.data.len());
             }
         }                
     }
@@ -186,7 +186,7 @@ impl Media {
                     lib = &mut self.meta;
                     lib.data = lib_ptr;
                     lib.len = lib_length;                    
-                    log::info!("found meta #{} [{}b]", source, lib.len);                        
+                    log::debug!("found meta #{} [{}b]", source, lib.len);                        
                 }
                 if media_id == LIBMAGIC_IMAGE {                    
                     if source  >= LIBRARY_MAX {
@@ -195,7 +195,7 @@ impl Media {
                         lib = &mut self.images[source as usize];                        
                         lib.data = lib_ptr;
                         lib.len = lib_length;                    
-                        log::info!("found img lib #{} [{}b]", source, lib.len);                        
+                        log::debug!("found img lib #{} [{}b]", source, lib.len);                        
                     }
                 }
                 if media_id == LIBMAGIC_FONT {                     
@@ -205,7 +205,7 @@ impl Media {
                         lib = &mut self.fonts[source as usize];                        
                         lib.data = lib_ptr;
                         lib.len = lib_length;        
-                        log::info!("found fnt lib #{} [{}b]", source, lib.len);                                    
+                        log::debug!("found fnt lib #{} [{}b]", source, lib.len);                                    
                     }                    
                 }     
                 if media_id == LIBMAGIC_BORDER {                     
@@ -215,7 +215,7 @@ impl Media {
                         lib = &mut self.borders[source as usize];                        
                         lib.data = lib_ptr;
                         lib.len = lib_length;        
-                        log::info!("found brd lib #{} [{}b]", source, lib.len);                                    
+                        log::debug!("found brd lib #{} [{}b]", source, lib.len);                                    
                     }                    
                 }
                 if media_id == LIBMAGIC_PAGE {                    
@@ -225,7 +225,7 @@ impl Media {
                         lib = &mut self.pages[source as usize];                        
                         lib.data = lib_ptr;
                         lib.len = lib_length;                    
-                        log::info!("found pag lib #{} [{}b]", source, lib.len);                        
+                        log::debug!("found pag lib #{} [{}b]", source, lib.len);                        
                     }
                 }
                 #[cfg(feature = "vm")]
@@ -236,7 +236,7 @@ impl Media {
                         lib = &mut self.programs[source as usize];                        
                         lib.data = lib_ptr;
                         lib.len = lib_length;                    
-                        log::info!("found prg lib #{} [{}b]", source, lib.len);                        
+                        log::debug!("found prg lib #{} [{}b]", source, lib.len);                        
                     }
                 }
                 reader.set_pos(pos + lib_length);
