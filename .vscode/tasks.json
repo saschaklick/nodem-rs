@@ -72,6 +72,24 @@
 			]
 		},
 		{
+			"label": "example: runtime (ui)",
+			"type": "cargo",
+			"command": "run",
+			"args": [
+				"--example",
+				"runtime",
+				"--features=ui,dom,xml,ninepatch,alloc,inspect,runtime,demo",								
+			],
+			"env": {				
+				"RUST_BACKTRACE": "1",
+				"NODEM_ARCH": "EXAMPLE",
+				"RUSTFLAGS":"--cfg nodem_mode=\"rgb24\""
+			},
+			"problemMatcher": [
+				"$rustc"
+			]
+		},
+		{
 			"label": "example: empty (ui)",
 			"type": "cargo",
 			"command": "run",
