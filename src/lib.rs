@@ -100,6 +100,8 @@ pub mod runtime;
 pub use virtmach;
 #[cfg(feature = "vm")]
 pub mod int_surface;
+#[cfg(all(feature = "vm", feature = "dom"))]
+pub mod int_dom;
 
 #[cfg(all(feature = "xml"))]
 pub mod xmlparser;
