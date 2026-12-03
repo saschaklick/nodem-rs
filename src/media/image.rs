@@ -39,7 +39,7 @@ pub struct Settings {
     pub colors: [ColorType;2]   
 }
 impl Default for Settings {
-    fn default() -> Self { Settings { transparent_color: 0, use_mask: true, inverted: false, colors: Color::COLORS } }
+    fn default() -> Self { Settings { transparent_color: 0, use_mask: true, inverted: false, colors: [Color::TRANSPARENT, Color::COLORS[1]] } }
 }
 
 impl Media {
