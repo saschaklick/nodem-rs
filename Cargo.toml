@@ -35,6 +35,30 @@ nostd_structs = "0.5.0"
 cfg_block = "0.2.0"
 virtmach = { git = "https://github.com/saschaklick/virtmach-rs", features = ["i16", "int_math_full"], optional = true }
 
+[[example]]
+name = "construct"
+required-features = ["dom","ninepatch"]
+
+[[example]]
+name = "parse"
+required-features = ["dom","xml","alloc"]
+
+[[example]]
+name = "draw"
+required-features = ["dom"]
+
+[[example]]
+name = "empty"
+required-features = ["dom"]
+
+[[example]]
+name = "runtime"
+required-features = ["dom","runtime"]
+
+[[example]]
+name = "vm"
+required-features = ["dom","vm","compile","basic","alloc"]
+
 [dev-dependencies]
 simple_logger = "5.0.0"
 bytes = { version = "1.10.1" }

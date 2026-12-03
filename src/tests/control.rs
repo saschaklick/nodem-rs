@@ -6,6 +6,13 @@ use crate::{control::{Control, ControlMode, IControl, LoaderRet}, surface::Surfa
 use crate::tests::helpers::PKG_SYS;
 use crate::tests::pkg_load::package;
 
+/// The loader keeps its package buffer in a process-wide static, so these tests must not overlap.
+static LOADER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn lock() -> std::sync::MutexGuard<'static, ()> {
+    LOADER.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn send(control: &mut Control, surface: &mut Surface, buf: &[u8]) -> String {
     let mut listeners: [Option<&mut dyn IControl>; 4] = [None, None, None, None];
     let mut res = String::new();
@@ -21,6 +28,7 @@ fn header(len: usize) -> Vec<u8> {
 
 #[test]
 fn control_split_header_progress_no_panic() {
+    let _guard = lock();
     let mut fb = vec![0u8; 8 * 8 / 8];
     let mut surface = Surface::new(fb.as_mut_slice(), 8, 8);
     let mut control = Control::default();
@@ -35,6 +43,7 @@ fn control_split_header_progress_no_panic() {
 
 #[test]
 fn control_empty_package_rejected_rest_is_commands() {
+    let _guard = lock();
     let mut fb = vec![0u8; 8 * 8 / 8];
     let mut surface = Surface::new(fb.as_mut_slice(), 8, 8);
     let mut control = Control::default();
@@ -50,6 +59,7 @@ fn control_empty_package_rejected_rest_is_commands() {
 
 #[test]
 fn control_package_then_command_in_one_buffer() {
+    let _guard = lock();
     let mut fb = vec![0u8; 8 * 8 / 8];
     let mut surface = Surface::new(fb.as_mut_slice(), 8, 8);
     let mut control = Control::default();
@@ -64,6 +74,7 @@ fn control_package_then_command_in_one_buffer() {
 
 #[test]
 fn control_new_pkg_clears_previous_error() {
+    let _guard = lock();
     let mut fb = vec![0u8; 8 * 8 / 8];
     let mut surface = Surface::new(fb.as_mut_slice(), 8, 8);
     let mut control = Control::default();
@@ -91,6 +102,7 @@ fn control_new_pkg_clears_previous_error() {
 
 #[test]
 fn control_smaller_package_after_larger_one() {
+    let _guard = lock();
     let mut fb = vec![0u8; 8 * 8 / 8];
     let mut surface = Surface::new(fb.as_mut_slice(), 8, 8);
     let mut control = Control::default();

@@ -1,5 +1,6 @@
 mod helpers;
 mod surface;
+#[cfg(all(feature = "dom", feature = "xml"))]
 mod dom;
 mod control;
 mod pkg_load;
