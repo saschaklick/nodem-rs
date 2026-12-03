@@ -45,6 +45,23 @@ impl Surface {
         return ret;
     }
 
+    /// Bytes of the pixels of a `width` x `height` framebuffer; with the "stencil" feature the
+    /// stencil (one bit per pixel) follows them.
+    pub const fn pixel_buffer_size(width: SizeW, height: SizeH) -> usize {
+        (width as usize * height as usize * Color::BITS_PER_PIXEL + 7) / 8
+    }
+
+    /// Bytes of the stencil of a `width` x `height` framebuffer.
+    pub const fn stencil_buffer_size(width: SizeW, height: SizeH) -> usize {
+        (width as usize * height as usize + 7) / 8
+    }
+
+    /// Bytes a framebuffer of `width` x `height` needs: pixels, then (with "stencil") the stencil.
+    /// A surface resized to another size needs a framebuffer of that size.
+    pub const fn framebuffer_size(width: SizeW, height: SizeH) -> usize {
+        Self::pixel_buffer_size(width, height) + if cfg!(feature = "stencil") { Self::stencil_buffer_size(width, height) } else { 0 }
+    }
+
     pub fn resize(self: &mut Self, framebuffer: *mut [u8], width: SizeW, height: SizeH){
         self.framebuffer = framebuffer;
         self.width = width;
@@ -62,7 +79,8 @@ impl Surface {
     #[cfg(feature = "stencil")]
     pub fn set_stencil(self: &Self, clear: bool) {
         let framebuffer = unsafe { self.framebuffer.as_mut().unwrap() };
-        framebuffer[SCREEN_BUFFER_SIZE..].fill(if clear { 0xff } else { 0x00 });
+        let stencil = Self::pixel_buffer_size(self.width, self.height);
+        framebuffer[stencil..].fill(if clear { 0xff } else { 0x00 });
     }
 
     pub fn set_clip(&mut self, p_0: Point, p_1: Point) {
@@ -220,7 +238,7 @@ impl Surface {
         }
         
         #[cfg(feature = "stencil")] {
-            let s_i = SCREEN_BUFFER_SIZE + (pixel_i / 8);
+            let s_i = Self::pixel_buffer_size(self.width, self.height) + (pixel_i / 8);
             if s_i < framebuffer.len() {
                 framebuffer[s_i] |= 1 << (7 - (pixel_i % 8))
             }
