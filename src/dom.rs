@@ -331,6 +331,10 @@ impl DOM {
             let node = &mut self.nodes[node_idx as usize];
             let mut i_i = node.id_idx;
             if i_i == ID_MAX {
+                if self.id_idx >= ID_MAX {
+                    log::error!("too many ids");
+                    return;
+                }
                 i_i = self.id_idx;
                 self.id_idx += 1;
                 node.id_idx = i_i;
@@ -339,6 +343,33 @@ impl DOM {
             id.raw = raw;            
             id.len = len;
         }   
+    }
+
+    /// The first node with this id, NODE_MAX if none
+    pub fn find_by_id(&self, name: &str) -> NodeIdx {
+        if name.is_empty() { return NODE_MAX; }
+        for (n_i, node) in self.nodes.iter().enumerate() {
+            if node.id_idx < ID_MAX {
+                let id = self.ids[node.id_idx as usize];
+                if !id.raw.is_null() && unsafe { core::slice::from_raw_parts(id.raw, id.len) } == name.as_bytes() {
+                    return n_i as NodeIdx;
+                }
+            }
+        }
+        NODE_MAX
+    }
+
+    /// Reserves a node that is neither the root, nor linked into the tree, nor reserved already.
+    /// NODE_MAX if none is left.
+    pub fn new_node(&mut self) -> NodeIdx {
+        for n_i in 1..NODE_MAX {
+            if self.nodes[n_i as usize].used() { continue; }
+            if self.nodes.iter().any(|n| n.first_child == n_i || n.next_sibling == n_i) { continue; }
+            self.nodes[n_i as usize].reset();
+            self.nodes[n_i as usize].set_used(true);
+            return n_i;
+        }
+        NODE_MAX
     }
 
     pub fn request_style<'a>(&mut self, node_idx: NodeIdx) -> &mut Style {        
