@@ -33,6 +33,8 @@ pub const FLAGS_ALIGNMENT_SHIFT  :u8 = 4;
 pub const FLAGS_ALIGNMENT_MASK   :u8 = 0b11;
 pub const FLAGS_FRAMING_SHIFT    :u8 = 6;
 pub const FLAGS_FRAMING_MASK     :u8 = 0b1;
+pub const FLAGS_USED_SHIFT       :u8 = 7;
+pub const FLAGS_USED_MASK        :u8 = 0b1;
 
 pub const FLEX_MAX: u8 = 4;
 
@@ -112,6 +114,14 @@ impl Node {
     }
     pub fn framing(&self) -> bool {           
         if ((self.flags >> FLAGS_FRAMING_SHIFT) & FLAGS_FRAMING_MASK) == FLAGS_FRAMING_MASK { true } else { false }
+    }
+
+    /// Marks a node handed out by `DOM::new_node` that is not linked into the tree yet
+    pub fn set_used(&mut self, state: bool) {
+        self.flags = (self.flags & !(FLAGS_USED_MASK << FLAGS_USED_SHIFT)) | ((state as u8 & FLAGS_USED_MASK) << FLAGS_USED_SHIFT);
+    }
+    pub fn used(&self) -> bool {
+        (self.flags >> FLAGS_USED_SHIFT) & FLAGS_USED_MASK == FLAGS_USED_MASK
     }
 
     pub fn set_size(&mut self, size: Size) {
