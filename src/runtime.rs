@@ -6,6 +6,8 @@ use crate::control::*;
 use virtmach::{self, VirtMach, interrupts::{ self, SoftInterrupt }};
 #[cfg(feature = "vm")]
 use crate::int_surface::IntSurface;
+#[cfg(all(feature = "vm", feature = "dom"))]
+use crate::int_dom::IntDom;
 #[cfg(feature = "vm")]
 extern crate alloc;
 #[cfg(feature = "vm")]
@@ -22,15 +24,17 @@ impl RuntimePrivate {
 
     fn intro (surface: &mut Surface, loop_cnt: usize) -> bool {                
         let size = surface.get_image_size(Identifier::Index(SYS_LOGO));
-        let dist = core::cmp::max(surface.height as usize, size.height as usize);
-        if loop_cnt < dist + RuntimePrivate::INTRO_WAIT {
-            if loop_cnt == 0 || (loop_cnt > RuntimePrivate::INTRO_WAIT && loop_cnt < dist + RuntimePrivate::INTRO_WAIT) {                
-                let y = if loop_cnt == 0 { 0 } else { (loop_cnt - RuntimePrivate::INTRO_WAIT) as PosY };
-                surface.clear(0);
-                surface.draw_image(Identifier::Index(SYS_LOGO), Point { x: (surface.width as PosX - size.width as PosX) / 2, y: (surface.height as PosY - size.height as PosY) / 2 + y }, None);     
-            }        
+        let mid = (surface.height as PosY - size.height as PosY) / 2;
+        let dist = core::cmp::max(surface.height as usize, 0);        
+        let step = core::cmp::max(dist / 64, 1);
+        if loop_cnt < (dist / step) + RuntimePrivate::INTRO_WAIT {
+            if loop_cnt == 0 || (loop_cnt > RuntimePrivate::INTRO_WAIT && loop_cnt < (dist / step + RuntimePrivate::INTRO_WAIT)) {                
+                let y = if loop_cnt < RuntimePrivate::INTRO_WAIT { 0 } else { (loop_cnt - RuntimePrivate::INTRO_WAIT) as PosY } * step as PosY;                
+                surface.clear(0);                                                
+                surface.draw_image(Identifier::Index(SYS_LOGO), Point { x: (surface.width as PosX - size.width as PosX) / 2, y: mid + y }, None);     
+            }                   
             true
-        }else{
+        }else{            
             false
         }
     }
@@ -38,7 +42,10 @@ impl RuntimePrivate {
     #[cfg(feature = "dom")]
     fn _intro_with_dom (surface: &mut Surface, dom: &mut dom::DOM, loop_cnt: usize) -> bool {
         match loop_cnt {                     
-            0       => { dom.from(surface.media.get_page(SYS_LOGO).content); dom.node_ref_mut(2).set_height(0); }
+            0       => {
+                dom.from(surface.media.get_page(SYS_LOGO).content);
+                dom.node_ref_mut(2).set_height(0);           
+            }
             1 .. 64 => { dom.node_ref_mut(2).set_height(loop_cnt as SizeH); }            
             72      => { dom.from(surface.media.get_page(0).content); }
             _ => {  return false; }
@@ -160,7 +167,7 @@ impl Runtime for Env<'_> {
         }
 
         if !RuntimePrivate::intro(&mut self.surface, self.loop_cnt) {                 
-         
+            
             if self.control.is_some() && self.control.as_ref().unwrap().is_loader_busy() {
                 let control = self.control.as_mut().unwrap();
                 self.surface.draw_progress_screen(control.get_loader_progress(255).unwrap_or(0).try_into().unwrap_or(0), control.get_loader_error() as u8);            
@@ -174,6 +181,14 @@ impl Runtime for Env<'_> {
                     self.surface.clip = self.vm_clip;
 
                     // Built-in interrupts sit at their fixed INDEX, the rest is dummy unless set_vm_interrupt fills it.
+                    let surface_ptr: *mut Surface = &mut self.surface;
+                    #[cfg(feature = "dom")]
+                    let mut int_dom = IntDom { dom: &mut self.dom, surface: surface_ptr };
+                    #[cfg(feature = "dom")]
+                    let int_dom_ref: &mut dyn SoftInterrupt = &mut int_dom;
+                    #[cfg(not(feature = "dom"))]
+                    let int_dom_ref: &mut dyn SoftInterrupt = &mut interrupts::dummy::Interrupt {};
+
                     let mut interrupts: [&mut dyn SoftInterrupt; VM_INTERRUPT_CNT] = [
                         &mut interrupts::math::Interrupt {},
                         &mut interrupts::proc::Interrupt {},
@@ -184,8 +199,8 @@ impl Runtime for Env<'_> {
                         &mut interrupts::dummy::Interrupt {},
                         &mut interrupts::dummy::Interrupt {},
                         &mut interrupts::dummy::Interrupt {}, // periph
-                        &mut IntSurface { surface: &mut self.surface },
-                        &mut interrupts::dummy::Interrupt {},
+                        &mut IntSurface { surface: unsafe { &mut *surface_ptr } },
+                        int_dom_ref, // dom
                         &mut interrupts::dummy::Interrupt {},
                         &mut interrupts::dummy::Interrupt {},
                         &mut interrupts::dummy::Interrupt {},
