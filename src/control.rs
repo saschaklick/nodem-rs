@@ -124,7 +124,10 @@ impl Control {
                                 let _ = res.write_str(",vm");
                                 #[cfg(all(feature = "vm", feature = "compile"))]
                                 let _ = res.write_str(",compile");
-                                let _ = res.write_str("\r\n");                                                                            
+                                let _ = res.write_str("\r\n");   
+                                
+                                let _ = res.write_str(surface.media.get_meta());
+                                let _ = res.write_str("\r\n");                                     
                                 Control::send_result("", Ret::Ok as u8, res).0;
                             },
                             "pkg"|"ota" => {
