@@ -189,6 +189,45 @@ impl Surface {
 }
 
 impl Surface {
+    /// Reads a pixel back from the framebuffer (inverse of `draw_pixel_unsafe`). Out of range reads return 0.
+    pub fn get_pixel(&self, p: Point) -> ColorType {
+        if p.x < 0 || p.y < 0 || p.x as usize >= self.width as usize || p.y as usize >= self.height as usize { return 0; }
+        let framebuffer = unsafe { self.framebuffer.as_ref().unwrap() };
+        let pixel_i = p.y as usize * self.width as usize + p.x as usize;
+
+        cfg_select! {
+            nodem_mode = "rgb332" => {
+                framebuffer.get(pixel_i).copied().unwrap_or(0)
+            }
+            nodem_mode = "rgb444" => {
+                let byte = pixel_i * 3 / 2;
+                if byte + 1 >= framebuffer.len() { return 0; }
+                if pixel_i % 2 == 0 {
+                    ((framebuffer[byte] as ColorType) << 4) | (framebuffer[byte + 1] >> 4) as ColorType
+                } else {
+                    (((framebuffer[byte] & 0x0f) as ColorType) << 8) | framebuffer[byte + 1] as ColorType
+                }
+            }
+            any(nodem_mode = "rgb555", nodem_mode = "rgb565") => {
+                let i = pixel_i * 2;
+                if i + 1 >= framebuffer.len() { return 0; }
+                framebuffer[i] as ColorType | (framebuffer[i + 1] as ColorType) << 8
+            }
+            any(nodem_mode = "rgb666", nodem_mode = "rgb24") => {
+                let i = pixel_i * 3;
+                if i + 2 >= framebuffer.len() { return 0; }
+                framebuffer[i] as ColorType | (framebuffer[i + 1] as ColorType) << 8 | (framebuffer[i + 2] as ColorType) << 16
+            }
+            _ => {
+                let i = pixel_i / 8;
+                if i >= framebuffer.len() { return 0; }
+                ((framebuffer[i] >> (7 - pixel_i % 8)) & 1) as ColorType
+            }
+        }
+    }
+}
+
+impl Surface {
     fn draw_pixel_unsafe(&self, p: Point, color: ColorType) {        
         let framebuffer = unsafe { self.framebuffer.as_mut().unwrap() };
         let pixel_i = p.y as usize * self.width as usize + p.x as usize;

@@ -32,7 +32,8 @@ impl IControl for Surface {
                 "b" => { surface.draw_border(values[4] as u8, Area { point: Point{ x: values[0] as PosX, y: values[1] as PosY }, size : Size { width: values[2], height: values[3] } }, None); }
                 "l" => { surface.draw_line(Point{ x: values[0] as PosX, y: values[1] as PosY }, Point{ x: values[2] as PosX, y: values[3] as PosY }, color); },                
                 "C" => { surface.palette[0] = core::cmp::min(values[0], u8::MAX as u16) as ColorType; surface.palette[1] = core::cmp::min(values[1], u8::MAX as u16) as ColorType; }
-                "init" => { surface.clear(0); surface.media.clear(); }                                
+                "init" => { surface.clear(0); surface.media.clear(); }  
+                "pbm" => { if let Err(e) = surface.to_pbm(res) { return (true, Err(e)); } }                              
                 #[cfg(feature = "inspect")]
                 "inspect" => { return (true, surface.media.inspect(255, res)); }
                 _ => { ret = Ret::IllegalCommand; }
@@ -44,4 +45,66 @@ impl IControl for Surface {
     }
 
     fn get_loader(&mut self) -> Option<&mut dyn IControlLoader> { Some(self) }
+}
+
+/// Netpbm plain-text flavour, fixed by the colour mode: `P1` (PBM, 1 = black) for 1 bit surfaces,
+/// `P3` (PPM, 8 bit per channel) for all colour modes.
+#[cfg(not(any(nodem_mode = "rgb332", nodem_mode = "rgb444", nodem_mode = "rgb555", nodem_mode = "rgb565", nodem_mode = "rgb666", nodem_mode = "rgb24")))]
+mod netpbm {
+    use crate::*;
+    pub const SEPARATED: bool = false;
+    pub fn header(w: PosX, h: PosY, res: &mut dyn core::fmt::Write) -> core::fmt::Result { write!(res, "P1\r\n{} {}\r\n", w, h) }
+    /// Writes one pixel into `tok` and returns its length.
+    pub fn pixel(color: ColorType, tok: &mut [u8; 12]) -> usize {
+        // Palette index 0 is the dark colour.
+        tok[0] = if Color::to_rgb(color)[0] < 128 { b'1' } else { b'0' };
+        1
+    }
+}
+
+#[cfg(any(nodem_mode = "rgb332", nodem_mode = "rgb444", nodem_mode = "rgb555", nodem_mode = "rgb565", nodem_mode = "rgb666", nodem_mode = "rgb24"))]
+mod netpbm {
+    use crate::*;
+    pub const SEPARATED: bool = true;
+    pub fn header(w: PosX, h: PosY, res: &mut dyn core::fmt::Write) -> core::fmt::Result { write!(res, "P3\r\n{} {}\r\n255\r\n", w, h) }
+    pub fn pixel(color: ColorType, tok: &mut [u8; 12]) -> usize {
+        let mut n = 0usize;
+        for (c, v) in Color::to_rgb(color).iter().enumerate() {
+            if c > 0 { tok[n] = b' '; n += 1; }
+            if *v >= 100 { tok[n] = b'0' + v / 100; n += 1; }
+            if *v >= 10 { tok[n] = b'0' + v / 10 % 10; n += 1; }
+            tok[n] = b'0' + v % 10; n += 1;
+        }
+        n
+    }
+}
+
+impl Surface {
+    /// Dumps the framebuffer as a plain (ASCII) Netpbm image (see `netpbm`), lines wrapped at 70
+    /// characters as the spec asks. The caller appends the usual `@0` status line.
+    fn to_pbm(&self, res: &mut dyn core::fmt::Write) -> core::fmt::Result {
+        const MAX_LINE: usize = 70;
+        let (w, h) = (self.width as PosX, self.height as PosY);
+        netpbm::header(w, h, res)?;
+        for y in 0..h {
+            let mut line_len = 0usize;
+            for x in 0..w {
+                let mut tok = [0u8; 12];
+                let n = netpbm::pixel(self.get_pixel(Point { x, y }), &mut tok);
+                if netpbm::SEPARATED {
+                    // Colour tokens are blank separated; wrap instead of separating at the line end.
+                    if line_len > 0 {
+                        if line_len + 1 + n > MAX_LINE { res.write_str("\r\n")?; line_len = 0; } else { res.write_char(' ')?; line_len += 1; }
+                    }
+                } else if line_len + n > MAX_LINE {
+                    // Bits need no separator, so only wrap.
+                    res.write_str("\r\n")?; line_len = 0;
+                }
+                res.write_str(core::str::from_utf8(&tok[..n]).unwrap_or(""))?;
+                line_len += n;
+            }
+            res.write_str("\r\n")?;
+        }
+        Ok(())
+    }
 }

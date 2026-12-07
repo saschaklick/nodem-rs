@@ -118,3 +118,28 @@ fn control_smaller_package_after_larger_one() {
     let res = send(&mut control, &mut surface, &buf);
     assert!(res.contains("pkg0\r\n"), "{res}");
 }
+
+#[test]
+#[cfg(not(any(nodem_mode = "rgb332", nodem_mode = "rgb444", nodem_mode = "rgb555", nodem_mode = "rgb565", nodem_mode = "rgb666", nodem_mode = "rgb24")))]
+fn control_pbm_dump() {
+    let mut fb = vec![0u8; 8 * 3 / 8 + 1];
+    let mut surface = Surface::new(fb.as_mut_slice(), 8, 3);
+    surface.clear(0);
+    surface.draw_pixel(crate::Point { x: 0, y: 0 }, 1);
+    surface.draw_pixel(crate::Point { x: 7, y: 2 }, 1);
+    let mut control = Control::default();
+    let out = send(&mut control, &mut surface, b"@pbm\n");
+    assert_eq!(out, "P1\r\n8 3\r\n01111111\r\n11111111\r\n11111110\r\n@0\r\n");
+}
+
+#[test]
+#[cfg(nodem_mode = "rgb24")]
+fn control_ppm_dump() {
+    let mut fb = vec![0u8; 2 * 1 * 3];
+    let mut surface = Surface::new(fb.as_mut_slice(), 2, 1);
+    surface.clear(0);
+    surface.draw_pixel(crate::Point { x: 1, y: 0 }, crate::Color::from_rgb(255, 10, 0));
+    let mut control = Control::default();
+    let out = send(&mut control, &mut surface, b"@pbm\n");
+    assert_eq!(out, "P3\r\n2 1\r\n255\r\n0 0 0 255 10 0\r\n@0\r\n");
+}
