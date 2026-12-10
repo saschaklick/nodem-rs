@@ -16,7 +16,7 @@ use nodem_rs::*;
 use nodem_rs::surface::*;
 use nodem_rs::int_surface::{ IntSurface };
 use nodem_rs::media::{ font::Alignment, Identifier };
-use virtmach::{self, VirtMach, Program, interrupts::{ self, SoftInterrupt }};
+use virtmach::{self, VirtMach, Program, interrupt_set};
 
 pub static PKG_SYS: &'static [u8] = include_bytes!("../../../nodem-pkg/pkg/sys.pkg");
 
@@ -48,6 +48,8 @@ static PROGRAM: &str = "
     WEND
 ";
 
+interrupt_set!(vm_interrupts = [math, proc, string, time, periph, surface => _]);
+
 static EMPTY: [u8;0] = [];
 static mut VM: Option<VirtMach> = None;
 static mut PAUSED: bool = true;
@@ -61,14 +63,7 @@ impl Example {
         
         let mut vm = VirtMach::new();          
                                 
-        let res = VirtMach::compile("PROGRAM", PROGRAM, vec![
-            (interrupts::math::NAME, interrupts::math::FUNCTIONS.as_slice()),
-            (interrupts::proc::NAME, interrupts::proc::FUNCTIONS.as_slice()),
-            (interrupts::string::NAME, interrupts::string::FUNCTIONS.as_slice()),
-            (interrupts::time::NAME, interrupts::time::FUNCTIONS.as_slice()),
-            (interrupts::periph::NAME, interrupts::periph::FUNCTIONS.as_slice()),
-            (interrupts::surface::NAME, interrupts::surface::FUNCTIONS.as_slice())
-        ]);
+        let res = VirtMach::compile_tables("PROGRAM", PROGRAM, &vm_interrupts!(tables));
 
         match res {
             Ok(res) => {                    
@@ -106,18 +101,7 @@ impl Example {
             println!("{}", str::from_utf8(&buf).unwrap());
         }
         
-        let mut interrupts: &mut [&mut dyn SoftInterrupt] = &mut [
-            &mut interrupts::math::Interrupt {},
-            &mut interrupts::proc::Interrupt {},
-            &mut interrupts::string::Interrupt {},
-            &mut interrupts::time::Interrupt {},
-            &mut interrupts::dummy::Interrupt {},
-            &mut interrupts::dummy::Interrupt {},
-            &mut interrupts::dummy::Interrupt {},
-            &mut interrupts::dummy::Interrupt {},
-            &mut interrupts::periph::Interrupt {},
-            &mut IntSurface { surface: surface },
-        ];                   
+        vm_interrupts!(let interrupts, &mut IntSurface { surface: surface });
 
         if !unsafe { PAUSED } || unsafe { RUN_TO_HLT } {
             vm.run(1024, interrupts);                    
@@ -136,7 +120,7 @@ impl Example {
                 if unsafe { SHOW_CONTROLS }{
                     if cursor.x >= 72 && cursor.x < 98  && cursor.y >= 43 && cursor.y < 53 { unsafe { PAUSED = !PAUSED; } }
                     if cursor.x >= 72 && cursor.x < 98  && cursor.y >= 53 && cursor.y < 63 { unsafe { RUN_TO_HLT = true }; }
-                    if cursor.x >= 98 && cursor.x < 127 && cursor.y >= 43 && cursor.y < 53 { if unsafe { !PAUSED } { unsafe { PAUSED = true; } } else { vm.run(1, &mut interrupts); print_report(&vm); } }
+                    if cursor.x >= 98 && cursor.x < 127 && cursor.y >= 43 && cursor.y < 53 { if unsafe { !PAUSED } { unsafe { PAUSED = true; } } else { vm.run(1, interrupts); print_report(&vm); } }
                     if cursor.x >= 98 && cursor.x < 127 && cursor.y >= 53 && cursor.y < 58 { unsafe { VM_MONITOR = !VM_MONITOR; } }
                     if cursor.x >= 98 && cursor.x < 127 && cursor.y >= 58 && cursor.y < 63 { vm.reset(); }
                     if cursor.x >= 123 && cursor.x < 127 && cursor.y >= 38 && cursor.y < 43 { unsafe { SHOW_CONTROLS = !SHOW_CONTROLS; } }
