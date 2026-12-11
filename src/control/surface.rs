@@ -33,7 +33,7 @@ impl IControl for Surface {
                 "l" => { surface.draw_line(Point{ x: values[0] as PosX, y: values[1] as PosY }, Point{ x: values[2] as PosX, y: values[3] as PosY }, color); },                
                 "C" => { surface.palette[0] = core::cmp::min(values[0], u8::MAX as u16) as ColorType; surface.palette[1] = core::cmp::min(values[1], u8::MAX as u16) as ColorType; }
                 "init" => { surface.clear(0); surface.media.clear(); }  
-                "pbm" => { if let Err(e) = surface.to_pbm(res) { return (true, Err(e)); } }                              
+                "pbm" => { if let Err(e) = surface.to_pbm(values[1], res) { return (true, Err(e)); } }                              
                 #[cfg(feature = "inspect")]
                 "inspect" => { return (true, surface.media.inspect(255, res)); }
                 _ => { ret = Ret::IllegalCommand; }
@@ -55,9 +55,9 @@ mod netpbm {
     pub const SEPARATED: bool = false;
     pub fn header(w: PosX, h: PosY, res: &mut dyn core::fmt::Write) -> core::fmt::Result { write!(res, "P1\r\n{} {}\r\n", w, h) }
     /// Writes one pixel into `tok` and returns its length.
-    pub fn pixel(color: ColorType, tok: &mut [u8; 12]) -> usize {
+    pub fn pixel(rgb: [u8; 3], tok: &mut [u8; 12]) -> usize {
         // Palette index 0 is the dark colour.
-        tok[0] = if Color::to_rgb(color)[0] < 128 { b'1' } else { b'0' };
+        tok[0] = if rgb[0] < 128 { b'1' } else { b'0' };
         1
     }
 }
@@ -67,9 +67,9 @@ mod netpbm {
     use crate::*;
     pub const SEPARATED: bool = true;
     pub fn header(w: PosX, h: PosY, res: &mut dyn core::fmt::Write) -> core::fmt::Result { write!(res, "P3\r\n{} {}\r\n255\r\n", w, h) }
-    pub fn pixel(color: ColorType, tok: &mut [u8; 12]) -> usize {
+    pub fn pixel(rgb: [u8; 3], tok: &mut [u8; 12]) -> usize {
         let mut n = 0usize;
-        for (c, v) in Color::to_rgb(color).iter().enumerate() {
+        for (c, v) in rgb.iter().enumerate() {
             if c > 0 { tok[n] = b' '; n += 1; }
             if *v >= 100 { tok[n] = b'0' + v / 100; n += 1; }
             if *v >= 10 { tok[n] = b'0' + v / 10 % 10; n += 1; }
@@ -82,15 +82,27 @@ mod netpbm {
 impl Surface {
     /// Dumps the framebuffer as a plain (ASCII) Netpbm image (see `netpbm`), lines wrapped at 70
     /// characters as the spec asks. The caller appends the usual `@0` status line.
-    fn to_pbm(&self, res: &mut dyn core::fmt::Write) -> core::fmt::Result {
+    /// `reduce` 0 or 1 sends the full resolution, any other value shrinks the image to 1/reduce by
+    /// averaging each reduce x reduce block (edge blocks use the pixels that exist).
+    fn to_pbm(&self, reduce: u16, res: &mut dyn core::fmt::Write) -> core::fmt::Result {
         const MAX_LINE: usize = 70;
-        let (w, h) = (self.width as PosX, self.height as PosY);
-        netpbm::header(w, h, res)?;
+        let r = core::cmp::max(reduce as usize, 1);
+        let (sw, sh) = (self.width as usize, self.height as usize);
+        let (w, h) = ((sw + r - 1) / r, (sh + r - 1) / r);
+        netpbm::header(w as PosX, h as PosY, res)?;
         for y in 0..h {
             let mut line_len = 0usize;
             for x in 0..w {
                 let mut tok = [0u8; 12];
-                let n = netpbm::pixel(self.get_pixel(Point { x, y }), &mut tok);
+                let (x0, y0) = (x * r, y * r);
+                let (x1, y1) = (core::cmp::min(x0 + r, sw), core::cmp::min(y0 + r, sh));
+                let mut sum = [0u32; 3];
+                for sy in y0..y1 { for sx in x0..x1 {
+                    let rgb = Color::to_rgb(self.get_pixel(Point { x: sx as PosX, y: sy as PosY }));
+                    for c in 0..3 { sum[c] += rgb[c] as u32; }
+                } }
+                let count = ((x1 - x0) * (y1 - y0)) as u32;
+                let n = netpbm::pixel(sum.map(|v| (v / count) as u8), &mut tok);
                 if netpbm::SEPARATED {
                     // Colour tokens are blank separated; wrap instead of separating at the line end.
                     if line_len > 0 {

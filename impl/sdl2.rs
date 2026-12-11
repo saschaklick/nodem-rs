@@ -1,4 +1,8 @@
 use nodem_rs::*;
+#[cfg(feature = "vm")]
+#[allow(dead_code)]
+#[path = "time.rs"]
+pub mod time;
 use nodem_rs::control::*;
 use std::ptr::addr_of_mut;
 use bytes::BytesMut;

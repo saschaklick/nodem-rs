@@ -83,7 +83,7 @@ impl IControl for DOM {
                 #[cfg(feature = "dom")]
                 "page" => match split.1.trim().parse::<u8>() {
                     Ok(value) => {
-                        let page = media.get_page(value);
+                        let page = media.get_page(crate::media::Identifier::Index(value));
                         self.from(page.content);
                         match page.source {
                             255 => Ret::InvalidSource,

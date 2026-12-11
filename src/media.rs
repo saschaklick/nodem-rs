@@ -101,14 +101,14 @@ impl Media {
         }                
         #[cfg(feature = "dom")]
         for i in 0 .. 255 {
-            let page = self.get_page(i);
+            let page = self.get_page(Identifier::Index(i));
             if page.source != 255 {                
                 log::debug!("pag #{}.{} [{:5}b]", page.source, i, page.content.len());
             }
         }                
         #[cfg(feature = "vm")]
         for i in 0 .. 255 {
-            let program = self.get_program(i);
+            let program = self.get_program(Identifier::Index(i));
             if program.source != 255 {                
                 log::debug!("prg #{}.{} [{:5}b]", program.source, i, program.data.len());
             }

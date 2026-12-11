@@ -3,11 +3,15 @@ cfg_select! {
         #[path = "../../impl/sdl2.rs"]
         mod sdl2;
         use sdl2::Example;
+        #[cfg(feature = "vm")]
+        use sdl2::time::StdTime;
     }
     _ => {
         #[path = "../../impl/term.rs"]        
         mod term;
         use term::Example;
+        #[cfg(feature = "vm")]
+        use term::time::StdTime;
     }
 }
 
@@ -15,7 +19,6 @@ use nodem_rs::*;
 use nodem_rs::surface::*;
 use nodem_rs::runtime::{ Env, Runtime };
     
-pub static PKG_SYS: &'static [u8] = include_bytes!("../../pkg/sys.pkg");
 pub static PKG_INT: &'static [u8] = include_bytes!("../../pkg/int.pkg");
 
 // The platform owns the framebuffer (and its Surface); the runtime brings its own Surface. Each frame
@@ -34,6 +37,8 @@ impl Example {
         // No buffer of its own: the real surface is swapped in before every run.
         let mut env = Env::new(&mut [], surface.width, surface.height);
         env.status_message = None;
+        #[cfg(feature = "vm")]
+        env.set_vm_interrupt(virtmach::interrupts::time::INDEX as usize, Box::new(StdTime::new()));
         unsafe { ENV = Some(env); }
 
         // Package 0 (sys) is loaded by the runtime itself, 1 is the application's.

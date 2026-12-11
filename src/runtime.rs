@@ -3,7 +3,7 @@ use crate::surface::*;
 use crate::media::*;
 use crate::control::*;
 #[cfg(feature = "vm")]
-use virtmach::{self, VirtMach, interrupts::{ self, SoftInterrupt }};
+use virtmach::{self, VirtMach, ProgramLoad, interrupt_set, interrupts::SoftInterrupt};
 #[cfg(feature = "vm")]
 use crate::int_surface::IntSurface;
 #[cfg(all(feature = "vm", feature = "dom"))]
@@ -16,13 +16,16 @@ use alloc::boxed::Box;
 #[cfg(feature = "vm")]
 pub const VM_INTERRUPT_CNT: usize = 16;
 
+#[cfg(feature = "vm")]
+interrupt_set!(vm_interrupt_set = [math, proc, string, surface => _, dom => _]);
+
 struct RuntimePrivate {    
 }
 
 impl RuntimePrivate {
-    const INTRO_WAIT: usize = 16;    
+    const INTRO_WAIT: usize = 16;       
 
-    fn intro (surface: &mut Surface, loop_cnt: usize) -> bool {                
+    fn intro (surface: &mut Surface, loop_cnt: usize) -> usize {                
         let size = surface.get_image_size(Identifier::Index(SYS_LOGO));
         let mid = (surface.height as PosY - size.height as PosY) / 2;
         let dist = core::cmp::max(surface.height as usize, 0);        
@@ -33,24 +36,10 @@ impl RuntimePrivate {
                 surface.clear(0);                                                
                 surface.draw_image(Identifier::Index(SYS_LOGO), Point { x: (surface.width as PosX - size.width as PosX) / 2, y: mid + y }, None);     
             }                   
-            true
+            0
         }else{            
-            false
+            core::cmp::min(2, loop_cnt - (dist / step + RuntimePrivate::INTRO_WAIT))
         }
-    }
-
-    #[cfg(feature = "dom")]
-    fn _intro_with_dom (surface: &mut Surface, dom: &mut dom::DOM, loop_cnt: usize) -> bool {
-        match loop_cnt {                     
-            0       => {
-                dom.from(surface.media.get_page(SYS_LOGO).content);
-                dom.node_ref_mut(2).set_height(0);           
-            }
-            1 .. 64 => { dom.node_ref_mut(2).set_height(loop_cnt as SizeH); }            
-            72      => { dom.from(surface.media.get_page(0).content); }
-            _ => {  return false; }
-        }    
-        true
     }
 
     fn popup (surface: &mut Surface, message: &str) {                    
@@ -150,7 +139,7 @@ impl Env<'_> {
             vm_interrupts: Default::default(),
             #[cfg(feature = "vm")]
             vm_gate: None,
-        }
+        }        
     }
 
     /// Replaces the built-in VM interrupt at `index` (e.g. with a platform-specific gpio/uart/i2c implementation).
@@ -163,11 +152,28 @@ impl Env<'_> {
 impl Runtime for Env<'_> {
     fn run(&mut self) -> bool {
         if self.loop_cnt == 0 {
-            self.surface.media.load_pkg(PKG_SYS.as_ptr(), PKG_SYS.len(), 0);
+            self.surface.media.load_pkg(PKG_SYS.as_ptr(), PKG_SYS.len(), 0);            
         }
 
-        if !RuntimePrivate::intro(&mut self.surface, self.loop_cnt) {                 
-            
+        let intro_res = RuntimePrivate::intro(&mut self.surface, self.loop_cnt);
+        if intro_res == 1 {
+            let mut init = false;
+            #[cfg(feature = "dom")]
+            {
+                let page = self.surface.media.get_page(Identifier::Index(0));
+                if page.source != 255 {
+                    self.dom.from(page.content);                    
+                    //init = true;
+                }
+            }
+            #[cfg(feature = "vm")]
+            if !init {
+                let program = self.surface.media.get_program(Identifier::Index(0));            
+                self.vm.load_program(program);
+                self.vm.state = virtmach::Runtime::Run;
+            }
+        }
+        if intro_res > 1 {                             
             if self.control.is_some() && self.control.as_ref().unwrap().is_loader_busy() {
                 let control = self.control.as_mut().unwrap();
                 self.surface.draw_progress_screen(control.get_loader_progress(255).unwrap_or(0).try_into().unwrap_or(0), control.get_loader_error() as u8);            
@@ -187,40 +193,47 @@ impl Runtime for Env<'_> {
                     #[cfg(feature = "dom")]
                     let int_dom_ref: &mut dyn SoftInterrupt = &mut int_dom;
                     #[cfg(not(feature = "dom"))]
-                    let int_dom_ref: &mut dyn SoftInterrupt = &mut interrupts::dummy::Interrupt {};
+                    let int_dom_ref: &mut dyn SoftInterrupt = &mut virtmach::interrupts::dummy::Interrupt {};
 
-                    let mut interrupts: [&mut dyn SoftInterrupt; VM_INTERRUPT_CNT] = [
-                        &mut interrupts::math::Interrupt {},
-                        &mut interrupts::proc::Interrupt {},
-                        &mut interrupts::string::Interrupt {},
-                        &mut interrupts::dummy::Interrupt {}, // time
-                        &mut interrupts::dummy::Interrupt {},
-                        &mut interrupts::dummy::Interrupt {},
-                        &mut interrupts::dummy::Interrupt {},
-                        &mut interrupts::dummy::Interrupt {},
-                        &mut interrupts::dummy::Interrupt {}, // periph
-                        &mut IntSurface { surface: unsafe { &mut *surface_ptr } },
-                        int_dom_ref, // dom
-                        &mut interrupts::dummy::Interrupt {},
-                        &mut interrupts::dummy::Interrupt {},
-                        &mut interrupts::dummy::Interrupt {},
-                        &mut interrupts::dummy::Interrupt {},
-                        &mut interrupts::dummy::Interrupt {},
-                    ];
+                    vm_interrupt_set!(let interrupts, &mut IntSurface { surface: unsafe { &mut *surface_ptr } }, int_dom_ref);
                     for (index, interrupt) in self.vm_interrupts.iter_mut().enumerate() {
-                        if let Some(interrupt) = interrupt {
+                        if let (Some(interrupt), true) = (interrupt, index < interrupts.len()) {
                             interrupts[index] = interrupt.as_mut();
                         }
                     }
 
                     if self.vm_gate.map_or(true, |gate| gate(&self.vm)) {
-                        self.vm.run(1024, &mut interrupts);
+                        self.vm.run(1024, interrupts);                        
+                        if self.vm.state == virtmach::Runtime::Stp {                            
+                            match self.vm.prog_load {
+                                ProgramLoad::None => {}
+                                _ => {                                
+                                    let program = match self.vm.prog_load {
+                                        ProgramLoad::ByNumber(index, _keep_stack) => self.surface.media.get_program(Identifier::Index(index as u8)),
+                                        ProgramLoad::ByName(index, _keep_stack) => self.surface.media.get_program(Identifier::Name(self.vm.get_str(index))),
+                                        _ => self.surface.media.get_program(Identifier::Index(255))
+                                    };                                            
+                                    if program.source == 255 {
+                                        self.vm.set_error("requested program not found");
+                                    }else{
+                                        self.vm.load_program(program);                                        
+                                    }                                     
+                                }                                
+                            }
+                        }
+                        if self.vm.state == virtmach::Runtime::Err {
+                            let mut ins = bytes::BytesMut::new();
+                            self.vm.inspect(&mut ins);
+                            log::info!("{:?}", ins);
+
+                            self.status_message = Some("Err");
+                        }
                     }
                     self.vm_clip = self.surface.clip;
                     self.surface.clip.reset(self.surface.width, self.surface.height);
                 }
                 #[cfg(feature = "dom")]
-                {
+                {                    
                     #[cfg(feature = "vm")]
                     {
                         if self.dom.reload == true {

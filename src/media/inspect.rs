@@ -61,7 +61,7 @@ impl Media {
         {
             csv.write_str("page_idx,id,source,size\r\n").expect("");
             for page_idx in 0..255 {
-                let page = self.get_page(page_idx);
+                let page = self.get_page(Identifier::Index(page_idx));
                 if filter_source(page.source) || page.content.len() == 0 { continue; }
                 csv.write_fmt(format_args!(
                     "{},\"{}\",{},{}\r\n",
@@ -74,7 +74,7 @@ impl Media {
         {
             csv.write_str("program_idx,id,source,size\r\n").expect("");
             for program_idx in 0..255 {
-                let program = self.get_program(program_idx);
+                let program = self.get_program(Identifier::Index(program_idx));
                 if filter_source(program.source) || program.data.len() == 0 { continue; }
                 csv.write_fmt(format_args!(
                     "{},\"{}\",{},{}\r\n",

@@ -143,3 +143,16 @@ fn control_ppm_dump() {
     let out = send(&mut control, &mut surface, b"@pbm\n");
     assert_eq!(out, "P3\r\n2 1\r\n255\r\n0 0 0 255 10 0\r\n@0\r\n");
 }
+
+#[test]
+#[cfg(not(any(nodem_mode = "rgb332", nodem_mode = "rgb444", nodem_mode = "rgb555", nodem_mode = "rgb565", nodem_mode = "rgb666", nodem_mode = "rgb24")))]
+fn control_pbm_reduce() {
+    let mut fb = vec![0u8; 8 * 3 / 8 + 1];
+    let mut surface = Surface::new(fb.as_mut_slice(), 5, 3);
+    surface.clear(0);
+    surface.fill_rect(crate::Area { point: crate::Point { x: 0, y: 0 }, size: crate::Size { width: 2, height: 2 } }, 1);
+    let mut control = Control::default();
+    // 5x3 at 1/2 -> 3x2: a bright block, then two dark blocks; edge blocks are averaged over existing pixels.
+    assert_eq!(send(&mut control, &mut surface, b"@pbm,0,2\n"), "P1\r\n3 2\r\n011\r\n111\r\n@0\r\n");
+    assert_eq!(send(&mut control, &mut surface, b"@pbm,0,1\n"), send(&mut control, &mut surface, b"@pbm\n"));
+}

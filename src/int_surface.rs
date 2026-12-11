@@ -21,7 +21,7 @@ impl IntSurface <'_> {
 
 impl SoftInterrupt for IntSurface <'_> {
     fn name(&self) -> &str {
-        return "surface";
+        return virtmach::interrupts::surface::NAME;
     }
     
     #[cfg(feature = "compile")]
@@ -107,7 +107,7 @@ impl SoftInterrupt for IntSurface <'_> {
                 let color = virtmach::color::Color::from_rgba(r, g, b, 0xff);
                 vm.stack_push(color);                
             }
-            _ => { vm.error = RuntimeError::UnimplementedInterruptFunc; }
+            _ => { vm.error = RuntimeError::UnimplementedInterruptFunc(virtmach::interrupts::surface::NAME, op); }
         }        
     }
 

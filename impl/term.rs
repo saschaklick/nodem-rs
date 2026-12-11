@@ -1,4 +1,8 @@
 use nodem_rs::*;
+#[cfg(feature = "vm")]
+#[allow(dead_code)]
+#[path = "time.rs"]
+pub mod time;
 use bitmap_writer::{Style, Frame, Bitmap, Writer};
 use std::io::BufWriter;
 use simple_logger::SimpleLogger;

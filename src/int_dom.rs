@@ -135,12 +135,12 @@ impl SoftInterrupt for IntDom <'_> {
             23 => { self.dom.clear(); }
             24 => {
                 let page_idx = vm.stack_pop();
-                let ok = { let page = unsafe { &mut *self.surface }.media.get_page(page_idx as u8); IntDom::load(self.dom, page) };
+                let ok = { let page = unsafe { &mut *self.surface }.media.get_page(crate::media::Identifier::Index(page_idx as u8)); IntDom::load(self.dom, page) };
                 vm.stack_push(ok);
             }
             25 => {
                 let db_idx = vm.stack_pop();
-                let ok = { let page = unsafe { &mut *self.surface }.media.get_page_by_id(vm.get_str(db_idx as u8)); IntDom::load(self.dom, page) };
+                let ok = { let page = unsafe { &mut *self.surface }.media.get_page(crate::media::Identifier::Name(vm.get_str(db_idx as u8))); IntDom::load(self.dom, page) };
                 vm.stack_push(ok);
             }
             // Lays out and draws the whole DOM right away, not just the VM's clipping area.
@@ -153,7 +153,7 @@ impl SoftInterrupt for IntDom <'_> {
                 surface.update(dom);
                 surface.clip = clip;
             }
-            _ => { vm.error = RuntimeError::UnimplementedInterruptFunc; }
+            _ => { vm.error = RuntimeError::UnimplementedInterruptFunc(dom::NAME, op); }
         }
     }
 }

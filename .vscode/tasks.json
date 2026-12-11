@@ -78,7 +78,7 @@
 			"args": [
 				"--example",
 				"runtime",
-				"--features=ui,dom,xml,ninepatch,alloc,inspect,runtime,demo",								
+				"--features=ui,dom,xml,ninepatch,alloc,inspect,runtime,demo,vm",								
 			],
 			"env": {				
 				"RUST_BACKTRACE": "1",

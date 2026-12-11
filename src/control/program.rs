@@ -1,5 +1,5 @@
 use virtmach::{ self, VirtMach };
-use crate::{media::Media, control::{ Control, IControl }};
+use crate::{media::{ Media, Identifier }, control::{ Control, IControl }};
 
 #[repr(u8)]
 enum Ret {
@@ -34,7 +34,7 @@ impl IControl for VirtMach<'_> {
                         "prg" => {
                             let value_res = split.1.trim().parse::<u8>();
                             match value_res {
-                                Ok(idx) => { self.load_program(_media.get_program(idx)); },
+                                Ok(idx) => { self.load_program(_media.get_program(Identifier::Index(idx))); },
                                 Err(_) => { ret = Ret::InvalidProgram; }
                             }
                         },            

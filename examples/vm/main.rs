@@ -2,12 +2,12 @@ cfg_select! {
     feature = "ui" => {
         #[path = "../../impl/sdl2.rs"]
         mod sdl2;
-        use sdl2::Example;
+        use sdl2::{ Example, time::StdTime };
     }
     _ => {
         #[path = "../../impl/term.rs"]        
         mod term;
-        use term::Example;
+        use term::{ Example, time::StdTime };
     }
 }
 
@@ -48,7 +48,9 @@ static PROGRAM: &str = "
     WEND
 ";
 
-interrupt_set!(vm_interrupts = [math, proc, string, time, periph, surface => _]);
+interrupt_set!(vm_interrupts = [math, proc, string, time => _, periph, surface => _]);
+
+static mut TIME: Option<StdTime> = None;
 
 static EMPTY: [u8;0] = [];
 static mut VM: Option<VirtMach> = None;
@@ -62,6 +64,7 @@ impl Example {
         surface.media.load_pkg(PKG_SYS.as_ptr(), PKG_SYS.len(), 0);
         
         let mut vm = VirtMach::new();          
+        unsafe { TIME = Some(StdTime::new()); }
                                 
         let res = VirtMach::compile_tables("PROGRAM", PROGRAM, &vm_interrupts!(tables));
 
@@ -93,6 +96,7 @@ impl Example {
 
     pub fn repeat(self: &mut Self, surface: &mut Surface, _repeat_cnt: u32, cursor: Point, action: u8) {        
         let mut vm = unsafe { VM.take().unwrap() };                
+        let mut time = unsafe { TIME.take().unwrap() };
 
         fn print_report(vm: &VirtMach) {
             let mut buf = BytesMut::with_capacity(1024);
@@ -101,7 +105,7 @@ impl Example {
             println!("{}", str::from_utf8(&buf).unwrap());
         }
         
-        vm_interrupts!(let interrupts, &mut IntSurface { surface: surface });
+        vm_interrupts!(let interrupts, &mut time, &mut IntSurface { surface: surface });
 
         if !unsafe { PAUSED } || unsafe { RUN_TO_HLT } {
             vm.run(1024, interrupts);                    
@@ -159,7 +163,7 @@ impl Example {
                 
         surface.draw_image(Identifier::Index(252), cursor, None);              
 
-        unsafe { VM = Some(vm); }
+        unsafe { VM = Some(vm); TIME = Some(time); }
     }
 }
 

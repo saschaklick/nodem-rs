@@ -16,7 +16,7 @@ pub use u8 as ProgramIdx;
 static EMPTY: [u8;0] = [0u8;0];
 
 impl Media {
-    pub fn get_program(&self, program_idx: ProgramIdx) -> Program<'_> {            
+    pub fn get_program(&self, ident: Identifier) -> Program<'_> {            
         let mut lib_idx = self.programs.len() as u8;
         for lib in self.programs.iter().rev() {
             lib_idx -= 1;
@@ -37,8 +37,12 @@ impl Media {
                         }                                        
                         if reader.available() >= 2 - 1 {                                         
                             let data_len= reader.read_u16() as usize;                                                                                    
-                            if reader.available() >= data_len {                                
-                                if idx == program_idx {                                                                            
+                            if reader.available() >= data_len {   
+                                if match ident {
+                                    Identifier::Index(index) => index == idx,
+                                    Identifier::Name(name) => !name.is_empty() && name == id,
+                                    Identifier::Both(index, name) => index == idx || (!name.is_empty() && name == id)
+                                } {                                                                            
                                     let pos = reader.get_pos();                                    
                                     return Program {
                                         source: lib_idx,                                                                        

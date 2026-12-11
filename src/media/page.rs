@@ -14,17 +14,7 @@ impl Default for Page<'_> {
 }
 
 impl Media {
-    pub fn get_page(&self, page_idx: PageIdx) -> Page<'_> {
-        self.find_page(|idx, _| idx == page_idx)
-    }
-
-    /// The page with this id/name, an empty name never matches. Later libraries win, as in `get_page`.
-    pub fn get_page_by_id(&self, name: &str) -> Page<'_> {
-        if name.is_empty() { return Page::default(); }
-        self.find_page(|_, id| id == name)
-    }
-
-    fn find_page(&self, matches: impl Fn(PageIdx, &str) -> bool) -> Page<'_> {
+    pub fn get_page(&self, ident: Identifier) -> Page<'_> {
         let mut lib_idx = self.pages.len() as u8;
         for lib in self.pages.iter().rev() {
             lib_idx -= 1;
@@ -44,14 +34,17 @@ impl Media {
                             break;
                         }                                        
                         if reader.available() >= 2 - 1 {                                         
-                            let content_len= reader.read_u16() as usize;                                                                                    
+                            let content_len = reader.read_u16() as usize;                                                                                    
                             if reader.available() >= content_len {                                
-                                if matches(idx, id) {                                                                            
+                                if match ident {
+                                    Identifier::Index(index) => index == idx,
+                                    Identifier::Name(name) => !name.is_empty() && name == id,
+                                    Identifier::Both(index, name) => index == idx || (!name.is_empty() && name == id)
+                                } {                                                                            
                                     let pos = reader.get_pos();
-                                    //let content = str::from_utf8().unwrap_or("<utf8-error>");                                    
                                     return Page {
                                         source: lib_idx,                                                                        
-                                        id: id,
+                                        id,
                                         content: &data[pos .. pos + content_len]
                                     }
                                 }                            
@@ -69,7 +62,6 @@ impl Media {
 
         return Page::default();
     }
-
 }
 
 #[repr(u8)]
@@ -87,7 +79,7 @@ pub enum PageInstruction {
     NodeColor = 10,
     NodeBorder = 11,
     NodeFont = 12,
-    NodeFrame = 13,
+    NodeFrame = 13    
 }
 
 #[repr(u8)]

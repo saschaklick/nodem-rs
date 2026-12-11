@@ -268,7 +268,7 @@ impl Media {
 
         #[cfg(feature = "dom")]
         for index in 0 ..= 255 - 2 {
-            let page = self.get_page(index);                 
+            let page = self.get_page(Identifier::Index(index));                 
             if (page.source >= LIBRARY_MAX) || page.content.len() == 0 || ((1u8 << page.source) & sources) == 0 {
                 continue;
             }                        
@@ -279,7 +279,7 @@ impl Media {
 
         #[cfg(feature = "vm")]
         for index in 0 ..= 255 - 2 {
-            let program = self.get_program(index);                 
+            let program = self.get_program(media::Identifier::Index(index));                 
             if (program.source >= LIBRARY_MAX) || program.data.len() == 0 || ((1u8 << program.source) & sources) == 0 {
                 continue;
             }                        
