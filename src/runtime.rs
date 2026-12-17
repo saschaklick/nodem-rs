@@ -222,11 +222,7 @@ impl Runtime for Env<'_> {
                             }
                         }
                         if self.vm.state == virtmach::Runtime::Err {
-                            let mut ins = bytes::BytesMut::new();
-                            self.vm.inspect(&mut ins);
-                            log::info!("{:?}", ins);
-
-                            self.status_message = Some("Err");
+                            self.status_message = Some("VM Error");
                         }
                     }
                     self.vm_clip = self.surface.clip;

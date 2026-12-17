@@ -106,6 +106,7 @@ impl Surface {
                                 size: Size { width: s.width.saturating_sub(2), height: s.height.saturating_sub(2) },
                             }    
                         }else
+                        
                         if style.border_idx < BORDER_MAX || style.border_idx == 254 {
                             let b = self.media.get_border(media::Identifier::Index(style.border_idx));                                            
                             Area {
