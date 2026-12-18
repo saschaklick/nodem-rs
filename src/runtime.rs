@@ -117,7 +117,10 @@ pub struct Env <'a>{
     /// Asked once per frame before the vm runs; returning false skips the vm for this frame
     /// (rendering carries on). Lets a platform honor time waits and the time tick.
     #[cfg(feature = "vm")]
-    pub vm_gate: Option<fn(&VirtMach) -> bool>    
+    pub vm_gate: Option<fn(&VirtMach) -> bool>,
+    /// The most instructions the vm runs in a frame (1 to step through a program).
+    #[cfg(feature = "vm")]
+    pub vm_max_ops: usize,
 }
 
 impl Env<'_> {
@@ -139,6 +142,8 @@ impl Env<'_> {
             vm_interrupts: Default::default(),
             #[cfg(feature = "vm")]
             vm_gate: None,
+            #[cfg(feature = "vm")]
+            vm_max_ops: 1024,
         }        
     }
 
@@ -203,7 +208,7 @@ impl Runtime for Env<'_> {
                     }
 
                     if self.vm_gate.map_or(true, |gate| gate(&self.vm)) {
-                        self.vm.run(1024, interrupts);                        
+                        self.vm.run(self.vm_max_ops, interrupts);                        
                         if self.vm.state == virtmach::Runtime::Stp {                            
                             match self.vm.prog_load {
                                 ProgramLoad::None => {}
